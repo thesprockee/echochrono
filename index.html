@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EchoChroNo - Web Text-to-Speech Messenger</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            max-width: 600px;
+            width: 100%;
+            padding: 30px;
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .messages-area {
+            margin-top: 25px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            border: 2px solid #e0e0e0;
+        }
+
+        .message {
+            background: white;
+            padding: 10px 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .message:last-child {
+            margin-bottom: 0;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .message-text {
+            color: #333;
+            word-wrap: break-word;
+        }
+
+        .target-ip {
+            background: #e8f4f8;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+        }
+
+        .target-ip strong {
+            color: #667eea;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 20px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>EchoChroNo Web</h1>
+        <p class="subtitle">Text-to-Speech Messenger</p>
+
+        <!-- IP Configuration Form (shown when no hash is present) -->
+        <div id="ipForm" class="form-group">
+            <label for="targetIp">Target IP Address:</label>
+            <input type="text" id="targetIp" placeholder="Enter target IP address" value="127.0.0.1">
+            <button onclick="setTargetIP()" style="margin-top: 10px;">Set Target</button>
+        </div>
+
+        <!-- Target IP Display (shown when hash is present) -->
+        <div id="targetDisplay" class="target-ip hidden">
+            <strong>Target IP:</strong> <span id="currentTarget"></span>
+            <button onclick="changeTarget()" style="margin-top: 10px; width: auto; padding: 8px 16px; font-size: 14px;">Change Target</button>
+        </div>
+
+        <!-- Message Input Form (shown when target is set) -->
+        <div id="messageForm" class="hidden">
+            <div class="form-group">
+                <label for="messageInput">Message:</label>
+                <input type="text" id="messageInput" placeholder="Type your message here..." onkeypress="handleKeyPress(event)">
+                <button onclick="sendMessage()" style="margin-top: 10px;">Send Message</button>
+            </div>
+
+            <!-- Messages Display Area -->
+            <div class="messages-area">
+                <div id="messagesContainer">
+                    <div class="empty-state">No messages yet. Send a message to get started!</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variable to store current target IP
+        let targetIP = null;
+
+        /**
+         * Initialize the application on page load
+         * Check URL hash for IP configuration
+         */
+        function init() {
+            const hash = window.location.hash;
+            
+            // Check if hash contains IP configuration (format: #ip=x.x.x.x)
+            if (hash.startsWith('#ip=')) {
+                // Extract IP from hash
+                targetIP = hash.substring(4); // Remove '#ip=' prefix
+                showMessageInterface();
+            } else {
+                // No IP in hash, show IP configuration form
+                showIPForm();
+            }
+        }
+
+        /**
+         * Show the IP configuration form
+         */
+        function showIPForm() {
+            document.getElementById('ipForm').classList.remove('hidden');
+            document.getElementById('targetDisplay').classList.add('hidden');
+            document.getElementById('messageForm').classList.add('hidden');
+        }
+
+        /**
+         * Show the messaging interface with current target IP
+         */
+        function showMessageInterface() {
+            document.getElementById('ipForm').classList.add('hidden');
+            document.getElementById('targetDisplay').classList.remove('hidden');
+            document.getElementById('messageForm').classList.remove('hidden');
+            document.getElementById('currentTarget').textContent = targetIP;
+        }
+
+        /**
+         * Set the target IP from the form input
+         * Updates the URL hash and switches to message interface
+         */
+        function setTargetIP() {
+            const ipInput = document.getElementById('targetIp');
+            const ip = ipInput.value.trim();
+            
+            if (!ip) {
+                alert('Please enter a valid IP address');
+                return;
+            }
+            
+            // Update hash with the IP
+            window.location.hash = 'ip=' + ip;
+            targetIP = ip;
+            
+            // Show message interface
+            showMessageInterface();
+        }
+
+        /**
+         * Change the target IP (clear hash and show form again)
+         */
+        function changeTarget() {
+            window.location.hash = '';
+            targetIP = null;
+            showIPForm();
+        }
+
+        /**
+         * Send a message: display it, speak it via TTS, and indicate sending to target
+         */
+        function sendMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const messageText = messageInput.value.trim();
+            
+            if (!messageText) {
+                alert('Please enter a message');
+                return;
+            }
+            
+            // Display the message
+            displayMessage(messageText);
+            
+            // Speak the message using Web Speech API
+            speakMessage(messageText);
+            
+            // Clear the input
+            messageInput.value = '';
+            messageInput.focus();
+        }
+
+        /**
+         * Display a message in the messages area
+         */
+        function displayMessage(text) {
+            const container = document.getElementById('messagesContainer');
+            
+            // Remove empty state message if it exists
+            const emptyState = container.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+            
+            // Create message element
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+            
+            // Add timestamp
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'message-time';
+            const now = new Date();
+            timeDiv.textContent = now.toLocaleTimeString() + ' → ' + targetIP;
+            
+            // Add message text
+            const textDiv = document.createElement('div');
+            textDiv.className = 'message-text';
+            textDiv.textContent = text;
+            
+            messageDiv.appendChild(timeDiv);
+            messageDiv.appendChild(textDiv);
+            
+            // Add to container
+            container.appendChild(messageDiv);
+            
+            // Scroll to bottom
+            const messagesArea = container.parentElement;
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
+
+        /**
+         * Use browser Text-to-Speech to speak the message
+         */
+        function speakMessage(text) {
+            // Check if browser supports Speech Synthesis
+            if ('speechSynthesis' in window) {
+                // Create utterance
+                const utterance = new SpeechSynthesisUtterance(text);
+                
+                // Optional: Configure voice properties
+                utterance.rate = 1.0;  // Speed of speech
+                utterance.pitch = 1.0; // Pitch of voice
+                utterance.volume = 1.0; // Volume (0 to 1)
+                
+                // Speak the message
+                window.speechSynthesis.speak(utterance);
+            } else {
+                console.warn('Text-to-Speech not supported in this browser');
+            }
+        }
+
+        /**
+         * Handle Enter key press in message input
+         */
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // Initialize the app when page loads
+        window.addEventListener('DOMContentLoaded', init);
+        
+        // Handle hash changes (browser back/forward)
+        window.addEventListener('hashchange', init);
+    </script>
+</body>
+</html>
